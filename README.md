@@ -36,10 +36,39 @@ compatibility with Leonardo.
 The training can then be run with:
 
 ```bash
-sbatch run_leonardo.slurm # same thing for run_lumi.slurm and run_meluxina.slurm
+sbatch run_leonardo.slurm # same thing for run_lumi.slurm, run_meluxina.slurm and run_arrhenius.slurm
 ```
 
-On Meluxina, a venv has to be created after importing the `PyTorch` module. This can only be done on a compute node (the module system is only installed on compute nodes). In the venv, `transformers==4.52.e` has to be installed for compatibility with Leonardo and LUMI, together with `accelerate,huggingface, peft, datasets, tokenizers`. After that the script can be run as above.
+On Meluxina, a venv has to be created after importing the `PyTorch` module. This can only be done on a compute node (the module system is only installed on compute nodes). In the venv, `transformers==4.52.4` has to be installed for compatibility with Leonardo and LUMI, together with `accelerate,huggingface, peft, datasets, tokenizers`. After that the script can be run as above.
+
+On Arrhenius, the GPU nodes are ARM and the login node is x86, so the venv has
+to be created **on a GPU node**. Clone the repo on project storage, not in `$HOME`.
+
+```bash
+srun -A <project>-gpu -p gpu --gpus=1 -c 8 --mem=32G -t 00:20:00 --pty bash -l
+module load GPU/Python/3.13.5-bare-gcc-2025b-eb
+python3 -m venv .venv-arrhenius && source .venv-arrhenius/bin/activate
+pip install torch==2.11.0 --index-url https://download.pytorch.org/whl/cu128
+pip install "transformers==4.52.4" peft==0.22.0 accelerate==1.16.0 datasets==5.0.1 tokenizers==0.21.4
+```
+
+Compute nodes have internet access, so `run_arrhenius.slurm` runs
+`tools/prep_dolly.py` and downloads the model inside the job. Put your
+project's GPU account in `#SBATCH -A` and submit from the repo folder:
+
+```bash
+mkdir -p logs
+sbatch run_arrhenius.slurm
+sbatch run_arrhenius.slurm --max_train_samples 300 --max_eval_samples 50   # short test run
+```
+
+`src/train.py` disables PyTorch's cuDNN attention kernel. On GH200 GPUs (Arrhenius)
+PyTorch chooses it by default, and with torch 2.11 its backward pass gives `nan`
+gradients, so training ends with `eval_loss=nan`. The line has no effect on the
+other clusters.
+
+Expected result on Arrhenius (4 x GH200, 10,000 training examples, 1 epoch):
+`eval_loss=1.45` (perplexity 4.25), about 7 minutes.
 
 ## Licensing
 - Dataset: databricks-dolly-15k (CC BY-SA 3.0) — commercial use allowed with attribution and share-alike. See dataset card. 
