@@ -118,7 +118,10 @@ def main():
         stderr_ctx = contextlib.redirect_stderr(devnull)
 
     torch.backends.cuda.matmul.allow_tf32 = True
-
+    # cuDNN's attention kernel (only used on Hopper GPUs, e.g. Arrhenius/JUPITER GH200) gives nan
+    # gradients in the backward pass with torch 2.11; the other SDPA kernels are fine.
+    torch.backends.cuda.enable_cudnn_sdp(False)
+    
     tokenizer = AutoTokenizer.from_pretrained(args.model_name, use_fast=True)
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
