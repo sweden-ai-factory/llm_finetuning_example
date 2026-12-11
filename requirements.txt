@@ -1,6 +1,8 @@
-accelerate>=0.25.0
-transformers>=4.44.0
-datasets>=2.18.0
-peft>=0.13.0
-torch>=2.2.0
-tensorboard
+# Tested on Arrhenius (GH200), Python 3.13.5, 2026-12-08.
+# torch is installed separately, see README:
+#   pip install torch==2.11.0 --index-url https://download.pytorch.org/whl/cu128
+transformers==5.27.0
+peft==0.22.0
+accelerate==1.16.0
+datasets==5.2.0
+tokenizers==0.23.3

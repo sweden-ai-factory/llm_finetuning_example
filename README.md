@@ -2,8 +2,7 @@
 
 This package fine-tunes **Qwen/Qwen2.5-1.5B-Instruct** using **LoRA** on a
 subset of **databricks-dolly-15k** (CC BY-SA 3.0). It includes SLURM scripts
-for Leonardo, LUMI, MeluXina. Use `tools/prep_dolly.py` to download and convert
-Dolly to JSONL. This is meant to be an example on how to run LLM finetuning
+for Leonardo, LUMI, MeluXina and Arrhenius. Use `tools/prep_dolly.py` to download and convert Dolly to JSONL. This is meant to be an example on how to run LLM finetuning
 jobs on different EuroHPC clusters.
 
 ## Quick start
@@ -39,7 +38,7 @@ The training can then be run with:
 sbatch run_leonardo.slurm # same thing for run_lumi.slurm, run_meluxina.slurm and run_arrhenius.slurm
 ```
 
-On Meluxina, a venv has to be created after importing the `PyTorch` module. This can only be done on a compute node (the module system is only installed on compute nodes). In the venv, `transformers==4.52.4` has to be installed for compatibility with Leonardo and LUMI, together with `accelerate,huggingface, peft, datasets, tokenizers`. After that the script can be run as above.
+On Meluxina, a venv has to be created after importing the `PyTorch` module. This can only be done on a compute node (the module system is only installed on compute nodes). In the venv, install the same versions as on Arrhenius (below), without the torch line, since torch comes from the module.
 
 On Arrhenius, the GPU nodes are ARM and the login node is x86, so the venv has
 to be created **on a GPU node**. Clone the repo on project storage, not in `$HOME`.
@@ -49,7 +48,7 @@ srun -A <project>-gpu -p gpu --gpus=1 -c 8 --mem=32G -t 00:20:00 --pty bash -l
 module load GPU/Python/3.13.5-bare-gcc-2025b-eb
 python3 -m venv .venv-arrhenius && source .venv-arrhenius/bin/activate
 pip install torch==2.11.0 --index-url https://download.pytorch.org/whl/cu128
-pip install "transformers==4.52.4" peft==0.22.0 accelerate==1.16.0 datasets==5.0.1 tokenizers==0.21.4
+pip install transformers==5.27.0 peft==0.22.0 accelerate==1.16.0 datasets==5.2.0 tokenizers==0.23.3
 ```
 
 Compute nodes have internet access, so `run_arrhenius.slurm` runs
@@ -68,7 +67,7 @@ gradients, so training ends with `eval_loss=nan`. The line has no effect on the
 other clusters.
 
 Expected result on Arrhenius (4 x GH200, 10,000 training examples, 1 epoch):
-`eval_loss=1.45` (perplexity 4.25), about 7 minutes.
+`eval_loss=1.45` (perplexity 4.25), about 9 minutes.
 
 ## Licensing
 - Dataset: databricks-dolly-15k (CC BY-SA 3.0) — commercial use allowed with attribution and share-alike. See dataset card. 

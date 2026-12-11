@@ -171,7 +171,7 @@ def main():
 
         # Tokenize fully (prompt + response)
         tokenized_full = tokenizer.apply_chat_template(
-            messages, tokenize=True, add_generation_prompt=False
+            messages, tokenize=True, add_generation_prompt=False, return_dict=False
         )
 
         input_ids = tokenized_full
@@ -179,7 +179,7 @@ def main():
         # Tokenize system+user only to find the boundary
         messages_no_assistant = messages[:-1]
         tokenized_prompt_only = tokenizer.apply_chat_template(
-            messages_no_assistant, tokenize=True, add_generation_prompt=True
+            messages_no_assistant, tokenize=True, add_generation_prompt=True, return_dict=False
         )
 
         boundary = len(tokenized_prompt_only)
