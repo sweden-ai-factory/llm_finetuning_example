@@ -7,4 +7,5 @@ accelerate==1.16.0
 datasets==5.2.0
 tokenizers==0.23.3
 # optional, only needed for --mlflow:
-# mlflow==3.18.1
+# mlflow==3.18.1# optional, only needed for tools/jupyter.slurm:
+# jupyterlab==4.6.7

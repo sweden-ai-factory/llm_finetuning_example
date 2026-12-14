@@ -81,6 +81,24 @@ grep -A2 "MLflow viewer" logs/qwen15b_lora_dolly_arrhenius_<jobid>.out
 
 Run the printed `ssh` command on your computer, then open the printed address. The viewer stops when the job ends. To compare runs afterwards, copy `mlflow.db` to your computer and run `mlflow ui --backend-store-uri sqlite:///mlflow.db` there (same MLflow version). The viewer has no login: while it runs on the cluster, other users could open it if they know the node and port.
 
+## JupyterLab on a GPU node (optional)
+
+To work in notebooks with the same packages and a GPU, start JupyterLab as a job,
+from the repo folder:
+
+```bash
+sbatch tools/jupyter.slurm
+grep -A3 "JupyterLab:" logs/jupyter_<jobid>.out
+```
+
+Run the printed `ssh` command on your computer, then open the printed address; it
+contains the login token. The session runs for at most 1 hour (`#SBATCH -t`) and uses
+GPU hours the whole time, so stop it when you are done: `scancel <jobid>`.
+The token is written to the job log, which other members of your project can read.
+JupyterLab is in the container image; with a venv, install it first
+(`pip install jupyterlab==4.6.7`, on a GPU node) and submit with
+`VENV=.venv-arrhenius sbatch tools/jupyter.slurm`.
+
 ## Licensing
 - Dataset: databricks-dolly-15k (CC BY-SA 3.0) — commercial use allowed with attribution and share-alike. See dataset card. 
 - Code: Apache‑style MIT/Apache compatible packages.

@@ -6,4 +6,4 @@ __pycache__/
 mlflow.db
 mlruns/
 *.sif
-build_*.out
+build_*.out.ipynb_checkpoints/
