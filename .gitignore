@@ -3,3 +3,7 @@ outputs/
 __pycache__/
 .venv*/
 .cache/
+mlflow.db
+mlruns/
+*.sif
+build_*.out

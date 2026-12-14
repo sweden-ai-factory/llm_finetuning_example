@@ -4,6 +4,7 @@ import argparse
 import random
 import os
 import sys
+import time
 from dataclasses import dataclass
 from typing import Any
 import torch
@@ -83,6 +84,7 @@ class DataCollatorCausalLMWithLabels:
 
 
 def main():
+    t_script = time.time()
     p = argparse.ArgumentParser()
     p.add_argument("--model_name", type=str, default="Qwen/Qwen2.5-1.5B-Instruct")
     p.add_argument("--train_file", type=str, default="data/train.jsonl")
@@ -103,6 +105,9 @@ def main():
     p.add_argument("--bf16", action="store_true")
     p.add_argument("--max_train_samples", type=int, default=None)
     p.add_argument("--max_eval_samples", type=int, default=None)
+    p.add_argument("--mlflow", action="store_true",
+                   help="record parameters and metrics with MLflow")
+    p.add_argument("--mlflow_experiment", type=str, default="llm_finetuning")
     args = p.parse_args()
 
     os.makedirs(args.output_dir, exist_ok=True)
@@ -118,10 +123,24 @@ def main():
         stderr_ctx = contextlib.redirect_stderr(devnull)
 
     torch.backends.cuda.matmul.allow_tf32 = True
-    # cuDNN's attention kernel (only used on Hopper GPUs, e.g. Arrhenius/JUPITER GH200) gives nan
+    # cuDNN's attention kernel (used on Hopper GPUs, e.g. Arrhenius/JUPITER GH200) gives nan
     # gradients in the backward pass with torch 2.11; the other SDPA kernels are fine.
     torch.backends.cuda.enable_cudnn_sdp(False)
     
+
+    # MLflow: only the main process records. Without MLFLOW_TRACKING_URI set, runs go to a
+    # SQLite file mlflow.db in the folder the job was started from
+    mlf = None
+    if args.mlflow and accelerator.is_main_process:
+        import mlflow
+
+        mlflow.set_tracking_uri(os.environ.get("MLFLOW_TRACKING_URI", "sqlite:///mlflow.db"))
+        mlflow.set_experiment(args.mlflow_experiment)
+        mlflow.start_run(run_name=os.path.basename(args.output_dir.rstrip("/")))
+        mlflow.log_params({**vars(args), "num_gpus": accelerator.num_processes})
+        print(f"MLflow: runs stored in {mlflow.get_tracking_uri()} (experiment '{args.mlflow_experiment}')")
+        mlf = mlflow
+
     tokenizer = AutoTokenizer.from_pretrained(args.model_name, use_fast=True)
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
@@ -245,6 +264,7 @@ def main():
         model, optimizer, train_loader, val_loader, scheduler
     )
 
+    t_start = time.time()
     for epoch in range(args.epochs):
         model.train()
         for step, batch in enumerate(train_loader):
@@ -260,6 +280,11 @@ def main():
                 print(
                     f"Epoch {epoch} Step {step}/{len(train_loader)} | loss {loss.item():.4f}"
                 )
+                if mlf:
+                    mlf.log_metrics(
+                        {"train_loss": loss.item(), "lr": scheduler.get_last_lr()[0]},
+                        step=epoch * len(train_loader) + step,
+                    )                
         model.eval()
         eval_loss = 0.0
         nb = 0
@@ -272,11 +297,26 @@ def main():
         ppl = math.exp(eval_loss) if eval_loss < 30 else float("inf")
         if accelerator.is_main_process:
             print(f"[Epoch {epoch}] eval_loss={eval_loss:.4f} perplexity={ppl:.2f}")
+            if mlf:
+                metrics = {"eval_loss": eval_loss}
+                if math.isfinite(ppl):
+                    metrics["perplexity"] = ppl
+                mlf.log_metrics(metrics, step=epoch + 1)            
             unwrapped = accelerator.unwrap_model(model)
             unwrapped.save_pretrained(args.output_dir)
             tokenizer.save_pretrained(args.output_dir)
     if accelerator.is_main_process:
+        train_min = (time.time() - t_start) / 60
+        total_h = (time.time() - t_script) / 3600
+        gpu_hours = total_h * accelerator.num_processes
+        peak_gb = torch.cuda.max_memory_allocated() / 1e9 if torch.cuda.is_available() else 0.0
+        print(f"Total training time: {train_min:.1f} min")
+        print(f"Peak GPU memory (GPU 0): {peak_gb:.1f} GB")
+        print(f"GPU-hours used: {gpu_hours:.2f} ({accelerator.num_processes} GPU(s) x {total_h * 60:.1f} min)")
         print("Training finished. LoRA adapter saved to:", args.output_dir)
+        if mlf:
+            mlf.log_metrics({"train_minutes": train_min, "gpu_hours": gpu_hours, "peak_gpu_mem_gb": peak_gb})
+            mlf.end_run()
 
 
 if __name__ == "__main__":

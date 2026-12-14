@@ -6,3 +6,5 @@ peft==0.22.0
 accelerate==1.16.0
 datasets==5.2.0
 tokenizers==0.23.3
+# optional, only needed for --mlflow:
+# mlflow==3.18.1
